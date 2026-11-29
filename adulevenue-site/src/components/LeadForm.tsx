@@ -149,7 +149,7 @@ export function LeadForm({ variant = 'hero' }: LeadFormProps) {
             <ReCAPTCHA
               ref={recaptchaRef}
               sitekey={RECAPTCHA_SITE_KEY}
-              onChange={(token) => setCaptchaToken(token)}
+              onChange={(token: string | null) => setCaptchaToken(token)}
             />
           </div>
         ) : (
