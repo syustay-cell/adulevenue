@@ -18,4 +18,7 @@ Pairs with `clone-view-exact` branch `cursor/abg-lead-intake-hardening-663b`.
 
 ## reCAPTCHA
 
-Use v3 site key with action aligned to edge `ABG_INTAKE_RECAPTCHA_ACTION` (default `abg_lead_intake`).
+- Build requires `@types/react-google-recaptcha` (see `adulevenue-site/package.json`).
+- Frontend sends token via header `x-recaptcha-token` when `VITE_RECAPTCHA_SITE_KEY` is set.
+- v3: align action with edge `ABG_INTAKE_RECAPTCHA_ACTION` (default `abg_lead_intake`).
+- v2 checkbox: siteverify may omit `action`/`score`; edge still requires token on prod.
