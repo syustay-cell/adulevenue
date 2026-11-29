@@ -1,58 +1,72 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import ReCAPTCHA from 'react-google-recaptcha';
 import { Shield } from 'lucide-react';
 
 interface LeadFormProps {
   variant?: 'hero' | 'closing';
 }
 
-const INTAKE_URL = 'https://ochuyydjomkpxbzrnptq.supabase.co/functions/v1/abg-lead-intake';
-const INTAKE_SECRET = import.meta.env.VITE_ABG_INTAKE_SECRET ?? '';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const INTAKE_URL = SUPABASE_URL
+  ? `${SUPABASE_URL}/functions/v1/abg-lead-intake`
+  : 'https://ochuyydjomkpxbzrnptq.supabase.co/functions/v1/abg-lead-intake';
+const RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined;
 
 export function LeadForm({ variant = 'hero' }: LeadFormProps) {
   const [firstName, setFirstName] = useState('');
-  const [phone, setPhone]         = useState('');
-  const [address, setAddress]     = useState('');
-  const [email, setEmail]         = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted]   = useState(false);
-  const [error, setError]           = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
+  const recaptchaRef = useRef<ReCAPTCHA | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firstName.trim() || !phone.trim() || !address.trim()) return;
 
+    if (RECAPTCHA_SITE_KEY && !captchaToken) {
+      setError('Please complete the CAPTCHA.');
+      return;
+    }
+
     setSubmitting(true);
     setError('');
 
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (captchaToken) {
+        headers['x-recaptcha-token'] = captchaToken;
+      }
+
       const res = await fetch(INTAKE_URL, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-abg-secret': INTAKE_SECRET,
-        },
+        headers,
         body: JSON.stringify({
           source: 'adu-levenue',
           first_name: firstName.trim(),
           phone: phone.trim(),
-          email: email.trim() || undefined,
           address: address.trim(),
+          email: email.trim() || undefined,
         }),
       });
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        if (data.error === 'Unauthorized') {
-          setError('Configuration error. Please contact us directly.');
-        } else {
-          setError('Something went wrong. Please try again.');
-        }
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.success) {
+        setError('Something went wrong. Please try again.');
+        recaptchaRef.current?.reset();
+        setCaptchaToken(null);
         return;
       }
 
       setSubmitted(true);
     } catch {
       setError('Something went wrong. Please try again.');
+      recaptchaRef.current?.reset();
+      setCaptchaToken(null);
     } finally {
       setSubmitting(false);
     }
@@ -129,6 +143,20 @@ export function LeadForm({ variant = 'hero' }: LeadFormProps) {
             className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none transition text-gray-900 placeholder-gray-400"
           />
         </div>
+
+        {RECAPTCHA_SITE_KEY ? (
+          <div className="flex justify-center">
+            <ReCAPTCHA
+              ref={recaptchaRef}
+              sitekey={RECAPTCHA_SITE_KEY}
+              onChange={(token) => setCaptchaToken(token)}
+            />
+          </div>
+        ) : (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+            Configure VITE_RECAPTCHA_SITE_KEY in Cloudflare Pages before production deploy.
+          </p>
+        )}
 
         {error && (
           <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>
